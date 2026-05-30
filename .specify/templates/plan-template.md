@@ -45,13 +45,14 @@
 | Framework — NestJS 11 only (no raw Express/Fastify) | ☐ | |
 | Database — MongoDB via `@nestjs/mongoose`, replica set `rs0` | ☐ | |
 | Messaging — `Transport.RMQ` / `@EventPattern` for all inter-service events | ☐ | |
-| Validation — `nestjs-zod` / `createZodDto` only (no `class-validator`) | ☐ | |
+| Validation — Zod-based DTOs only (no `class-validator` / `class-transformer`) | ☐ | |
 | Type Safety — no `any` usage anywhere in service code | ☐ | |
 | Outbox Pattern — dual-write ops in MongoDB ACID transactions | ☐ | |
 | Error Types — all errors extend `AppError` from `packages/errors` | ☐ | |
 | Shared Code — `packages/` searched before creating any new utility | ☐ | |
 | TDD Protocol — Red-Green-Refactor cycle executed and output logged | ☐ | |
 | Logging — Pino only, no `console.log` / `console.error` | ☐ | |
+| Domain Boundaries — No auth, product catalog, PDF generation, or payment code | ☐ | |
 
 ## Project Structure
 
