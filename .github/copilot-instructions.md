@@ -76,3 +76,16 @@ Read these before implementing features:
 - ESLint with `typescript-eslint` recommended rules
 - Workspace packages export from `dist/` (build before consuming)
 - Package manager: pnpm 11.5 (see `.node-version` for Node 24)
+
+<!-- SPECKIT START -->
+## Current Implementation Plan
+
+Active plan: `specs/001-order-invoice-marketplace/plan.md`
+
+Design artifacts:
+- `specs/001-order-invoice-marketplace/research.md` — Technology decisions
+- `specs/001-order-invoice-marketplace/data-model.md` — Entity models & state machines
+- `specs/001-order-invoice-marketplace/contracts/orders-api.md` — Orders REST API contract
+- `specs/001-order-invoice-marketplace/contracts/invoices-api.md` — Invoices REST API + event consumer contract
+- `specs/001-order-invoice-marketplace/quickstart.md` — Developer setup guide
+<!-- SPECKIT END -->
