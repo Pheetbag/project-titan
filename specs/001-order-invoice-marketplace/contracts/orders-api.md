@@ -27,7 +27,7 @@ Create a new order.
 
 | Field | Type | Constraint |
 |-------|------|------------|
-| `price` | `z.number()` | `.positive()` |
+| `price` | `z.number()` | `.positive()` — unit price per item |
 | `quantity` | `z.number()` | `.int().min(1)` |
 | `product_id` | `z.string()` | `.min(1)` |
 | `customer_id` | `z.string()` | `.min(1)` |
@@ -169,6 +169,7 @@ Update an order's status (state transition).
 |--------|-----------|------|
 | 400 | Invalid `status` value (not in enum) | `{ "error": "ValidationError", "message": "..." }` |
 | 404 | Order ID does not exist | `{ "error": "NotFoundError", "message": "Order not found" }` |
+| 409 | Concurrent modification conflict (another request transitioned this order simultaneously) | `{ "error": "ConflictError", "message": "Order was modified concurrently, please retry" }` |
 | 422 | Invalid state transition (e.g., Shipped → Created) | `{ "error": "InvalidTransitionError", "message": "Cannot transition from {current} to {target}" }` |
 
 ---

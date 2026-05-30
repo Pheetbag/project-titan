@@ -136,9 +136,10 @@ reference — independently of any order state changes.
    indicates no dispatch has occurred yet (dispatch timestamp absent).
 3. **Given** a seller attempts to upload a non-PDF document, **When** submitted, **Then**
    the system rejects the upload with a clear validation error.
-4. **Given** a seller attempts to upload an invoice for an order reference that does not
-   exist, **When** submitted, **Then** the system rejects the request with a not-found
-   error.
+4. **Given** a seller attempts to upload an invoice for any order reference (including one
+   that may not yet exist in the Orders Service), **When** submitted, **Then** the system
+   accepts the upload and creates the invoice record. Dispatch will only activate when an
+   `order.shipped` event is eventually received for that reference.
 
 ---
 
@@ -217,8 +218,10 @@ timestamp is set immediately.
 - **FR-009**: The Invoice Service MUST allow sellers to upload exactly one PDF invoice
   document per order, associating it with the order reference.
 - **FR-010**: The Invoice Service MUST reject non-PDF uploads with a validation error.
-- **FR-011**: The Invoice Service MUST reject invoice uploads for non-existent order
-  references with a not-found error.
+- **FR-011**: The Invoice Service treats `order_id` as an opaque reference string. It
+  does NOT validate order existence against the Orders Service (no synchronous cross-service
+  calls). An invoice record is created for any provided `order_id`; dispatch logic activates
+  only when an `order.shipped` event is received for that reference.
 - **FR-012**: The Invoice Service MUST reject duplicate invoice uploads for an order that
   already has an invoice on record.
 - **FR-013**: The system MUST automatically record a dispatch timestamp on an invoice when

@@ -56,7 +56,7 @@ erDiagram
 | Field | Type | Required | Constraints | Description |
 |-------|------|----------|-------------|-------------|
 | `_id` | `ObjectId` | Auto | Primary key | Unique order identifier |
-| `price` | `Number` | Yes | `> 0` | Unit price of the product |
+| `price` | `Number` | Yes | `> 0` | Unit price per item (total order value = price × quantity) |
 | `quantity` | `Number` | Yes | `>= 1`, integer | Quantity ordered |
 | `product_id` | `String` | Yes | Non-empty | Opaque product reference |
 | `customer_id` | `String` | Yes | Non-empty | Opaque customer reference |
@@ -251,5 +251,5 @@ interface OrderStatusChangedEvent {
 | Field | Rule |
 |-------|------|
 | File | Required, must be PDF (MIME type `application/pdf`) |
-| `orderId` | Must correspond to an existing order (validated against local projection or accepted as opaque ref) |
-| Uniqueness | No existing invoice for this `order_id` (enforced by unique index) |
+| `orderId` | Required, non-empty string. Treated as opaque reference — no cross-service existence check. |
+| Uniqueness | No existing invoice with `file_uri` set for this `order_id` (enforced by upsert + conflict check) |
