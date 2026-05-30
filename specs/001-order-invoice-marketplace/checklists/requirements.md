@@ -31,9 +31,13 @@
 
 ## Notes
 
-- All items pass. Spec is ready for `/speckit.plan`.
-- Invoice delivery (email/PDF) and payment processing are explicitly out of scope.
-- Authentication is out of scope per project constitution.
-- The two-service split (Order Service + Invoice Service) and async-only inter-service
-  communication are captured in Assumptions, keeping the spec technology-agnostic while
-  preserving the architectural intent.
+- All items pass. Spec refined from PRD on 2026-05-31.
+- Key changes from initial draft: state machine updated to Created/Accepted/Rejected/
+  Shipping in progress/Shipped (per PRD); single-product order constraint added; invoice
+  model changed from auto-generated to seller-uploaded PDF; smart dispatch is dual-trigger
+  (either direction); seller dashboard stories added; no DELIVERED or CANCELLED states.
+- The Invoice Service's dual-trigger dispatch logic (FR-013) is the most complex
+  requirement — the planner should pay special attention to how the Invoice Service
+  learns about order status changes (local event projection rather than sync HTTP call).
+- Spec is ready for `/speckit.plan`.
+

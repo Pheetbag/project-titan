@@ -4,204 +4,280 @@
 
 **Created**: 2026-05-31
 
-**Status**: Draft
+**Status**: Refined
+
+## User Personas
+
+- **Customer**: Purchases a product on the marketplace and expects timely fulfillment and
+  correct invoicing. Does not directly interact with this system beyond order placement.
+- **Seller**: A third-party merchant who views incoming orders, progresses their fulfillment
+  status, and uploads official invoice documents.
+- **Platform / System**: The background orchestrator that intakes orders from checkout and
+  automatically dispatches invoices when business conditions are met.
 
 ## User Scenarios & Testing
 
-### User Story 1 - Order Placement (Priority: P1)
+### User Story 1 - Order Intake (Priority: P1)
 
-A marketplace client (buyer) submits a new order containing one or more product line
-items and a shipping address. The system accepts the request, assigns a unique order ID,
-and sets the order to a PENDING state awaiting operator confirmation.
+The platform intakes an order originating from a customer checkout. Each order covers the
+purchase of exactly one product by one customer from one seller. The system records the
+order and places it in the *Created* state, making it immediately visible to the
+responsible seller.
 
-**Why this priority**: This is the entry point of the entire lifecycle. Without order
-creation, no subsequent flow (confirmation, shipment, invoicing) can occur.
+**Why this priority**: Order intake is the system entry point. No seller workflow or
+invoice flow can proceed without a persisted order in the *Created* state.
 
-**Independent Test**: An order can be created via the API, its ID returned, and the
-PENDING status confirmed by querying the order — all without any other service running.
+**Independent Test**: An order creation request can be submitted to the Order Service
+API, a unique order ID returned, and the *Created* status confirmed — entirely without
+the Invoice Service running.
 
 **Acceptance Scenarios**:
 
-1. **Given** a valid order payload with buyer ID, line items (product ID, name, quantity,
-   unit price), and shipping address, **When** the buyer submits the order, **Then** the
-   system creates the order with status PENDING and returns a unique order ID.
-2. **Given** an order payload missing required fields (e.g., no line items or no buyer
-   ID), **When** submitted, **Then** the system rejects the request with a descriptive
-   validation error.
-3. **Given** a valid order, **When** the buyer queries its status by order ID, **Then**
-   the system returns the full order details including current status and line items.
+1. **Given** a valid order payload containing product reference, quantity ≥ 1, unit price
+   > 0, customer reference, and seller reference, **When** the platform submits the order,
+   **Then** the system creates the order with status *Created* and returns a unique order
+   ID.
+2. **Given** an order payload missing a required field (e.g., no product reference, no
+   seller reference, or quantity < 1), **When** submitted, **Then** the system rejects the
+   request with a descriptive validation error and creates no order.
+3. **Given** a successfully created order, **When** its details are retrieved by order ID,
+   **Then** the response includes: order ID, product reference, quantity, unit price,
+   customer reference, seller reference, and status *Created*.
 
 ---
 
-### User Story 2 - Order Lifecycle State Transitions (Priority: P1)
+### User Story 2 - Seller Order Dashboard (Priority: P1)
 
-A marketplace operator (seller or admin) progresses an order through a defined state
-machine. Valid transitions are:
+A seller can retrieve a list of all orders assigned to them and view the full details of
+any individual order, enabling them to manage their fulfillment workload.
+
+**Why this priority**: Sellers cannot act on orders they cannot see. This is a prerequisite
+for all fulfillment status updates.
+
+**Independent Test**: Given multiple orders assigned to a seller (and none to other sellers),
+the list endpoint returns only those orders, and the detail endpoint returns the correct
+single order.
+
+**Acceptance Scenarios**:
+
+1. **Given** a seller has multiple orders assigned to them, **When** they request their
+   order list, **Then** the system returns all orders belonging to that seller with their
+   current statuses.
+2. **Given** a seller has orders and another seller also has orders, **When** seller A
+   requests their list, **Then** only seller A's orders are returned — no cross-seller
+   data leakage.
+3. **Given** an order ID belonging to a seller, **When** the seller requests its detail,
+   **Then** the system returns the full order record including all fields and current status.
+4. **Given** an order ID that does not exist, **When** detail is requested, **Then** the
+   system returns a clear not-found response.
+
+---
+
+### User Story 3 - Order Fulfillment State Transitions (Priority: P1)
+
+A seller progresses an order through the fulfillment pipeline. The valid state machine is:
 
 ```
-PENDING → CONFIRMED → SHIPPED → DELIVERED
-PENDING → CANCELLED
-CONFIRMED → CANCELLED
+Created → Accepted
+Created → Rejected
+Accepted → Rejected
+Accepted → Shipping in progress
+Shipping in progress → Shipped
 ```
 
-Any other transition (e.g., SHIPPED → CANCELLED, DELIVERED → CONFIRMED) is invalid and
-must be rejected.
+Any other transition (e.g., Shipped → Accepted, Rejected → Accepted) is invalid and must
+be rejected. The system emits a domain event on every successful transition.
 
-**Why this priority**: State management is the core domain of the Order Service. Every
-other flow — including invoice generation — depends on these transitions firing correctly.
+**Why this priority**: The state machine is the backbone of the fulfillment domain.
+Correctness of transitions is non-negotiable; the invoice dispatch business rule depends
+on the *Shipped* state being authoritative.
 
-**Independent Test**: An order can be created and transitioned through all valid states
-via the API, with invalid transitions rejected, entirely within the Order Service.
+**Independent Test**: An order can be created and walked through all valid paths (including
+the rejection path) via the API, with each invalid transition explicitly verified to fail.
 
 **Acceptance Scenarios**:
 
-1. **Given** an order in PENDING state, **When** an operator confirms it, **Then** the
-   order status changes to CONFIRMED and a state-transition event is emitted.
-2. **Given** an order in CONFIRMED state, **When** an operator marks it shipped, **Then**
-   the order status changes to SHIPPED and an `order.shipped` domain event is emitted.
-3. **Given** an order in SHIPPED state, **When** an operator marks it delivered, **Then**
-   the order status changes to DELIVERED.
-4. **Given** an order in PENDING or CONFIRMED state, **When** an operator cancels it,
-   **Then** the order status changes to CANCELLED.
-5. **Given** an order in SHIPPED or DELIVERED state, **When** cancellation is attempted,
-   **Then** the system rejects the request with a clear error indicating the transition is
-   not permitted.
-6. **Given** any valid state transition occurs, **When** the transition completes, **Then**
-   a domain event capturing the old state, new state, order ID, and timestamp is emitted.
+1. **Given** an order in *Created* state, **When** a seller accepts it, **Then** the
+   status changes to *Accepted* and a state-change domain event is emitted.
+2. **Given** an order in *Created* or *Accepted* state, **When** a seller rejects it,
+   **Then** the status changes to *Rejected* and a state-change domain event is emitted.
+3. **Given** an order in *Accepted* state, **When** a seller marks it as shipping in
+   progress, **Then** the status changes to *Shipping in progress* and a domain event is
+   emitted.
+4. **Given** an order in *Shipping in progress* state, **When** a seller marks it shipped,
+   **Then** the status changes to *Shipped* and an `order.shipped` domain event is emitted.
+5. **Given** an order in *Shipped* or *Rejected* state, **When** any further transition is
+   attempted, **Then** the system rejects the request with a clear error.
+6. **Given** an order in *Shipping in progress* state, **When** rejection is attempted,
+   **Then** the system rejects the request (physical work has begun; rejection is no
+   longer permitted).
 
 ---
 
-### User Story 3 - Automatic Invoice Generation on Shipment (Priority: P1)
+### User Story 4 - Seller Invoice Upload (Priority: P1)
 
-When an order transitions to SHIPPED, the Invoice Service automatically detects the event
-and generates a corresponding invoice. This is the primary integration point between the
-two services and represents the core business rule: "invoice on shipment."
+A seller uploads a PDF invoice document and attaches it to a specific order. The invoice
+document is stored by the Invoice Service and associated with the order reference. This
+is the seller's mechanism for providing official financial documentation.
 
-**Why this priority**: This is the central cross-service business requirement. Invoicing
-on shipment is non-negotiable and must be reliable, idempotent, and traceable.
+**Why this priority**: Invoice upload is a prerequisite for the automated dispatch flow.
+Without a PDF on file, dispatch cannot occur even when the order is shipped.
 
-**Independent Test**: By publishing an `order.shipped` event (or triggering the
-transition in a test environment), the Invoice Service can be verified to create exactly
-one invoice with correct details.
+**Independent Test**: A PDF can be uploaded for an existing order via the Invoice Service
+API, and the stored invoice record (without dispatch timestamp) can be retrieved by order
+reference — independently of any order state changes.
 
 **Acceptance Scenarios**:
 
-1. **Given** an order transitions to SHIPPED, **When** the Invoice Service processes the
-   event, **Then** exactly one invoice is created, linked to the order, containing buyer
-   details, all line items, and the total amount.
-2. **Given** an `order.shipped` event is received for an order that already has an
-   invoice, **When** the Invoice Service processes it, **Then** no second invoice is
-   created (idempotency guaranteed).
-3. **Given** an invoice is generated, **When** examined, **Then** it contains: invoice
-   ID, order ID, buyer ID, line items (product ID, name, quantity, unit price), total
-   amount, and issued timestamp.
+1. **Given** an existing order reference, **When** a seller uploads a PDF invoice for
+   that order, **Then** the system stores the invoice and returns a unique invoice ID.
+2. **Given** an invoice has been uploaded for an order, **When** retrieved by order
+   reference, **Then** the response contains the invoice ID, order reference, and
+   indicates no dispatch has occurred yet (dispatch timestamp absent).
+3. **Given** a seller attempts to upload a non-PDF document, **When** submitted, **Then**
+   the system rejects the upload with a clear validation error.
+4. **Given** a seller attempts to upload an invoice for an order reference that does not
+   exist, **When** submitted, **Then** the system rejects the request with a not-found
+   error.
 
 ---
 
-### User Story 4 - Invoice Retrieval (Priority: P2)
+### User Story 5 - Automated Invoice Dispatch on Shipment (Priority: P1)
 
-A marketplace client can retrieve the invoice associated with a shipped or delivered
-order by providing the order ID.
+The system automatically dispatches the invoice to the customer the moment **both**
+conditions are true simultaneously:
+1. The order's status is *Shipped*.
+2. A PDF invoice has been successfully uploaded for that order.
 
-**Why this priority**: While core invoicing (P1) is the business rule, retrieval is the
-mechanism by which the invoice becomes useful. This is P2 because the Invoice Service
-can function — and be verified — independently of a retrieval endpoint.
+Dispatch can be triggered from either direction: transitioning to *Shipped* when an
+invoice is already present, or uploading an invoice when the order is already *Shipped*.
+Dispatch is recorded by setting a dispatch timestamp; no physical file delivery occurs
+in this release.
 
-**Independent Test**: After an invoice is generated, it can be fetched by order ID and
-verified to contain the expected data.
+**Why this priority**: This is the central cross-service business rule: timely, automatic,
+and traceable invoice dispatch is the primary customer-facing outcome of the entire system.
+
+**Independent Test**: Dispatch can be verified by (a) creating an order, uploading an
+invoice, then transitioning to Shipped and confirming the dispatch timestamp is set; and
+(b) transitioning to Shipped first, then uploading the invoice and confirming the dispatch
+timestamp is set immediately.
 
 **Acceptance Scenarios**:
 
-1. **Given** a shipped order with a generated invoice, **When** a client requests the
-   invoice by order ID, **Then** the system returns the full invoice details.
-2. **Given** an order that has not yet been shipped (no invoice exists), **When** a
-   client requests an invoice by order ID, **Then** the system returns a clear
-   not-found response.
+1. **Given** an order transitions to *Shipped* AND a PDF invoice is already present for
+   that order, **When** the transition completes, **Then** the system automatically
+   records a dispatch timestamp on the invoice.
+2. **Given** an order is already in *Shipped* state AND a seller uploads a PDF invoice
+   for that order, **When** the upload completes, **Then** the system automatically
+   records a dispatch timestamp on the invoice immediately.
+3. **Given** an order transitions to *Shipped* but no invoice has been uploaded yet,
+   **When** the transition completes, **Then** no dispatch occurs and the invoice
+   remains in a pending state awaiting the upload.
+4. **Given** a PDF invoice is uploaded for an order that is not yet *Shipped*,
+   **When** the upload completes, **Then** no dispatch occurs and the invoice
+   awaits the order reaching *Shipped*.
+5. **Given** an invoice has already been dispatched for an order, **When** any duplicate
+   event or re-upload attempt triggers the dispatch logic, **Then** the dispatch timestamp
+   is NOT overwritten and no duplicate dispatch occurs (idempotency).
 
 ---
 
 ### Edge Cases
 
-- What happens when the Invoice Service is temporarily unavailable and the `order.shipped`
-  event cannot be processed? (Assumed: event is retained in the broker queue and retried;
-  Dead Letter Queue captures unprocessable messages.)
-- What happens if a shipped order contains a line item with a zero or negative price?
-  (Assumed: order creation validation rejects non-positive unit prices.)
+- What happens when the Invoice Service is temporarily unavailable when an `order.shipped`
+  event is published? (Assumed: the event is retained in the broker queue and retried;
+  Dead Letter Queue captures unprocessable messages after exhausting retries.)
 - What happens if two concurrent requests attempt to transition the same order
-  simultaneously? (Assumed: the system serialises state changes and returns an error for
-  the conflicting request.)
+  simultaneously? (Assumed: the system serialises state changes using atomic writes and
+  returns a conflict error for the losing request.)
+- What happens if a seller uploads a second PDF for the same order? (Assumed: only one
+  invoice per order is permitted; a second upload is rejected with a conflict error.)
 
 ## Requirements
 
 ### Functional Requirements
 
-- **FR-001**: The system MUST accept order creation requests containing: buyer ID, one or
-  more line items (product ID, product name, quantity ≥ 1, unit price > 0), and a shipping
-  address.
-- **FR-002**: The system MUST assign each order a unique identifier and initialise its
-  status to PENDING upon creation.
-- **FR-003**: The system MUST enforce the following valid state transitions only:
-  PENDING → CONFIRMED, CONFIRMED → SHIPPED, SHIPPED → DELIVERED,
-  PENDING → CANCELLED, CONFIRMED → CANCELLED.
-- **FR-004**: The system MUST reject any state transition not listed in FR-003 with a
+- **FR-001**: The system MUST accept order creation requests containing: product reference,
+  quantity (≥ 1), unit price (> 0), customer reference, and seller reference.
+- **FR-002**: Each order MUST cover exactly one product (single-product constraint for
+  this release).
+- **FR-003**: The system MUST assign each order a unique identifier and initialise its
+  status to *Created* upon intake.
+- **FR-004**: The system MUST allow retrieval of all orders by seller reference, returning
+  each order's ID, product reference, quantity, unit price, customer reference, and current
+  status.
+- **FR-005**: The system MUST allow retrieval of a single order's full details by order ID.
+- **FR-006**: The system MUST enforce the following valid state transitions exclusively:
+  Created → Accepted, Created → Rejected, Accepted → Rejected,
+  Accepted → Shipping in progress, Shipping in progress → Shipped.
+- **FR-007**: The system MUST reject any state transition not listed in FR-006 with a
   descriptive error.
-- **FR-005**: The Order Service MUST emit a domain event on every successful state
-  transition, capturing: order ID, previous state, new state, and timestamp.
-- **FR-006**: The Invoice Service MUST subscribe to `order.shipped` events and
-  automatically generate an invoice for each event received.
-- **FR-007**: Invoice generation MUST be idempotent — receiving the same `order.shipped`
-  event more than once MUST NOT produce more than one invoice per order.
-- **FR-008**: A generated invoice MUST contain: invoice ID, order ID, buyer ID, all line
-  items (product ID, product name, quantity, unit price), total amount (sum of line item
-  subtotals), and issued timestamp.
-- **FR-009**: The system MUST allow retrieval of an order by its order ID, returning
-  current status and all line items.
-- **FR-010**: The Invoice Service MUST allow retrieval of an invoice by order ID.
+- **FR-008**: The Order Service MUST emit a domain event on every successful state
+  transition containing: order ID, previous status, new status, and timestamp.
+- **FR-009**: The Invoice Service MUST allow sellers to upload exactly one PDF invoice
+  document per order, associating it with the order reference.
+- **FR-010**: The Invoice Service MUST reject non-PDF uploads with a validation error.
+- **FR-011**: The Invoice Service MUST reject invoice uploads for non-existent order
+  references with a not-found error.
+- **FR-012**: The Invoice Service MUST reject duplicate invoice uploads for an order that
+  already has an invoice on record.
+- **FR-013**: The system MUST automatically record a dispatch timestamp on an invoice when
+  both conditions hold: the associated order status is *Shipped* AND an invoice document
+  is present. This MUST trigger regardless of which condition is satisfied last.
+- **FR-014**: Invoice dispatch MUST be idempotent — once a dispatch timestamp is set, it
+  MUST NOT be overwritten by subsequent events or uploads.
+- **FR-015**: The Invoice Service MUST allow retrieval of an invoice by order reference,
+  returning the invoice ID, order reference, and dispatch timestamp (if dispatched).
 
 ### Key Entities
 
-- **Order**: Represents a buyer's purchase request.
-  Attributes: order ID, buyer ID, line items, shipping address, status, created-at,
-  updated-at.
-- **Line Item**: A single product within an order.
-  Attributes: product ID, product name, quantity, unit price.
-- **Order State Event**: A record of a single state transition.
-  Attributes: order ID, from-state, to-state, actor ID, occurred-at.
-- **Invoice**: A billing record automatically generated when an order is shipped.
-  Attributes: invoice ID, order ID, buyer ID, line items (snapshot), total amount,
-  issued-at.
+- **Order**: Represents a customer's single-product purchase assigned to a seller.
+  Attributes: order ID, product reference, quantity, unit price, customer reference,
+  seller reference, status, created-at, updated-at.
+- **Invoice**: A seller-provided PDF billing document linked to an order.
+  Attributes: invoice ID, order reference, PDF document payload, dispatch timestamp
+  (null until dispatched), created-at.
 
 ## Success Criteria
 
 ### Measurable Outcomes
 
-- **SC-001**: A buyer can place an order and receive a confirmation with an order ID
+- **SC-001**: The platform can intake an order and receive a confirmed order ID within
+  1 second under normal operating conditions.
+- **SC-002**: 100% of invalid state transitions are rejected with a descriptive error —
+  zero silent failures or incorrect status writes.
+- **SC-003**: A seller can view their full order list and any individual order detail
   within 1 second under normal operating conditions.
-- **SC-002**: 100% of invalid state transitions are rejected with a descriptive,
-  actionable error message — no silent failures or incorrect state writes.
-- **SC-003**: An invoice is automatically generated within 5 seconds of an order
-  transitioning to SHIPPED under normal operating conditions.
-- **SC-004**: The duplicate-invoice rate is 0% — no order ever has more than one invoice,
-  even under repeated or replayed event delivery.
-- **SC-005**: Order and invoice data remain consistent across both services — every
-  shipped order has exactly one corresponding invoice once the event is processed.
+- **SC-004**: An invoice is automatically dispatched (dispatch timestamp recorded) within
+  5 seconds of both conditions being met (order *Shipped* + invoice present).
+- **SC-005**: The duplicate-dispatch rate is 0% — no invoice ever receives more than one
+  dispatch timestamp, even under replayed or concurrent events.
+- **SC-006**: 100% of PDF invoice uploads are validated for format; non-PDF files are
+  rejected before storage.
 
 ## Assumptions
 
-- Product catalogue management (creating, listing, or pricing products) is out of scope;
-  product details are supplied by the API caller at order creation time.
-- Payment processing is out of scope; the system assumes payment is handled externally
-  prior to order placement.
-- Invoice delivery (email dispatch, PDF export) is out of scope; invoices are accessible
-  exclusively via the Invoice Service API.
-- Authentication and authorisation are out of scope per the project constitution; actor
-  IDs are passed in request context without enforcement.
+- Each order covers exactly one product (multi-product basket orders are out of scope
+  for this release).
+- Order intake originates from the platform on behalf of the customer; customers do not
+  call the Order Service API directly.
+- Product catalogue management (creation, search, pricing) is out of scope; product
+  details are supplied as references at order creation time.
+- Customer profile management is out of scope; the customer reference is an opaque ID
+  supplied by the caller.
+- Physical payment processing is out of scope; payment is assumed complete before order
+  intake.
+- Invoice dispatch in this release means recording a dispatch timestamp only; no file
+  is physically emailed or transmitted to the customer.
+- Only one invoice document per order is permitted; re-uploading is not supported.
+- Authentication and authorisation are out of scope per the project constitution; seller
+  and customer references are passed as request context without enforcement.
 - The system comprises exactly two backend services: (1) **Order Service** — owns the
-  order lifecycle; (2) **Invoice Service** — owns invoice creation and retrieval.
-- Services communicate exclusively via asynchronous domain events; direct service-to-service
-  HTTP calls for event-driven flows are not used.
-- The Order Service is the authoritative source of truth for order state; the Invoice
-  Service is the authoritative source of truth for invoices.
-- A single MongoDB replica-set instance is available to both services for durable,
-  transactional storage.
-- A RabbitMQ broker is available for event publishing and consumption.
+  order lifecycle and state machine; (2) **Invoice Service** — owns invoice storage
+  and dispatch.
+- The Invoice Service maintains a local projection of order status by consuming order
+  domain events; it does not make synchronous HTTP calls to the Order Service.
+- Services communicate exclusively via asynchronous domain events for event-driven flows.
+- Shopping cart management, checkout UI, and multi-product order generation are
+  out of scope.
+
