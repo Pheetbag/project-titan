@@ -13,6 +13,7 @@
     },
     "lint": {},
     "test": {},
+    "test:integration": {},
     "check-types": {
       "dependsOn": ["^check-types"]
     }

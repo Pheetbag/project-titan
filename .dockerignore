@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Source control
+.git/
+.gitignore
+
+# Build artifacts
+dist/
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+
+# Environment files
+.env*
+!.env.example
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Turborepo
+.turbo/
+
+# Test files
+coverage/
+**/*.test.ts
+**/*.integration.test.ts
+**/test/
+
+# Logs
+*.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentation
+specs/
+.agent-context/
+.specify/
+*.md
