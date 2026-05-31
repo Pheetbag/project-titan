@@ -6,19 +6,37 @@ export enum OrderStatus {
   Shipped = 'Shipped',
 }
 
+export enum OutboxStatus {
+  Pending = 'PENDING',
+  Processing = 'PROCESSING',
+  Processed = 'PROCESSED',
+}
+
 export interface Order {
-  orderId: string;
+  _id: string;
   price: number;
   quantity: number;
-  productId: string;
-  customerId: string;
-  sellerId: string;
+  product_id: string;
+  customer_id: string;
+  seller_id: string;
   status: OrderStatus;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface Invoice {
-  invoiceId: string;
-  orderId: string;
-  sentTimestamp: Date | null;
-  invoiceFile: string | null;
+  _id: string;
+  order_id: string;
+  order_shipped: boolean;
+  file_uri: string | null;
+  sent_timestamp: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface OrderStatusChangedEvent {
+  order_id: string;
+  previous_status: OrderStatus;
+  new_status: OrderStatus;
+  timestamp: Date;
 }
