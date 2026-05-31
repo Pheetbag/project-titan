@@ -8,7 +8,7 @@
     "build": "tsc",
     "check-types": "tsc --noEmit",
     "lint": "eslint src/",
-    "test": "vitest run"
+    "test": "vitest run --dir src"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
