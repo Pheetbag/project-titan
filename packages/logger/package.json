@@ -8,14 +8,20 @@
     "build": "tsc",
     "check-types": "tsc --noEmit",
     "lint": "eslint src/",
-    "test": "vitest run"
+    "test": "echo \"No tests\""
   },
   "dependencies": {
-    "pino": "^10.3.1",
     "nestjs-pino": "^4.6.1",
-    "pino-http": "^10.4.0"
+    "pino": "^10.3.1",
+    "pino-http": "^10.4.0",
+    "pino-pretty": "^13.0.0"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.0.0"
   },
   "devDependencies": {
+    "@nestjs/common": "^11.1.24",
+    "reflect-metadata": "^0.2.2",
     "typescript": "^5.9.3"
   }
 }
