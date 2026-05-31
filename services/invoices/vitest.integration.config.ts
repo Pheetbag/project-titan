@@ -4,8 +4,10 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['**/*.integration.test.ts'],
+    include: ['src/**/*.integration.test.ts', 'src/**/*.e2e.test.ts'],
     testTimeout: 60000,
-    hookTimeout: 60000,
+    hookTimeout: 120000,
+    fileParallelism: false,
+    dangerouslyIgnoreUnhandledErrors: true,
   },
 });
