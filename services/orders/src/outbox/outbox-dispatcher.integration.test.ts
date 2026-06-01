@@ -51,8 +51,7 @@ describe('Outbox Dispatcher (Integration)', () => {
   });
 
   beforeEach(async () => {
-    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string) ||
-      mongoose.connection;
+    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
     if (connection.readyState === 1) {
       await truncateCollections(connection);
     }
@@ -70,6 +69,21 @@ describe('Outbox Dispatcher (Integration)', () => {
 
     const event = await outboxModel.findOne({ aggregateId: 'order_123' }).lean();
     expect(event?.status).toBe(OutboxStatus.Processed);
+  });
+
+  it('should process ALL pending events in a single pollAndPublish call, not just one', async () => {
+    const events = Array.from({ length: 5 }, (_, i) => ({
+      aggregateId: `order_batch_${i}`,
+      eventType: 'OrderStatusChanged',
+      payload: { order_id: `order_batch_${i}`, previous_status: 'Created', new_status: 'Accepted' },
+      status: OutboxStatus.Pending,
+    }));
+    await outboxModel.insertMany(events);
+
+    await dispatcher.pollAndPublish();
+
+    const processed = await outboxModel.find({ status: OutboxStatus.Processed }).lean();
+    expect(processed).toHaveLength(5);
   });
 
   it('should recover stuck PROCESSING events (locked > 5 min)', async () => {

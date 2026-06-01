@@ -36,10 +36,12 @@ export class InvoicesController {
     @Query('page') page?: string,
     @Query('page_size') pageSize?: string,
   ) {
+    const parsedPage = page ? parseInt(page, 10) : 1;
+    const parsedPageSize = pageSize ? parseInt(pageSize, 10) : 50;
     return this.invoicesService.findAll(
       orderId,
-      page ? parseInt(page, 10) : 1,
-      pageSize ? parseInt(pageSize, 10) : 50,
+      Number.isNaN(parsedPage) ? 1 : parsedPage,
+      Number.isNaN(parsedPageSize) ? 50 : parsedPageSize,
     );
   }
 

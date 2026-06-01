@@ -43,8 +43,7 @@ describe('Invoices Robustness (Integration)', () => {
   });
 
   beforeEach(async () => {
-    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string) ||
-      mongoose.connection;
+    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
     if (connection.readyState === 1) {
       await truncateCollections(connection);
     }
@@ -132,6 +131,24 @@ describe('Invoices Robustness (Integration)', () => {
         .expect(200);
 
       expect(res.body.length).toBeLessThanOrEqual(100);
+    });
+
+    it('should return results (not empty) when page param is non-numeric string', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/invoices?page=abc')
+        .expect(200);
+
+      // NaN page must default to page 1, not silently return 0 results
+      expect(res.body.length).toBeGreaterThan(0);
+    });
+
+    it('should return results (not empty) when page_size param is non-numeric string', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/invoices?page_size=xyz')
+        .expect(200);
+
+      // NaN page_size must default to 50, not return 0 results
+      expect(res.body.length).toBeGreaterThan(0);
     });
   });
 });

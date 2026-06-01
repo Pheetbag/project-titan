@@ -43,8 +43,7 @@ describe('Order Lifecycle E2E', () => {
   });
 
   beforeEach(async () => {
-    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string) ||
-      mongoose.connection;
+    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
     if (connection.readyState === 1) {
       await truncateCollections(connection);
     }
@@ -66,7 +65,7 @@ describe('Order Lifecycle E2E', () => {
 
     await request(app.getHttpServer())
       .patch(`/orders/${orderId}`)
-      .send({ status: 'Shipping in progress' })
+      .send({ status: 'ShippingInProgress' })
       .expect(200);
 
     const shippedRes = await request(app.getHttpServer())
@@ -79,8 +78,8 @@ describe('Order Lifecycle E2E', () => {
     const events = await outboxModel.find({ aggregateId: orderId }).sort({ createdAt: 1 }).lean();
     expect(events).toHaveLength(3);
     expect(events[0].payload).toMatchObject({ previous_status: 'Created', new_status: 'Accepted' });
-    expect(events[1].payload).toMatchObject({ previous_status: 'Accepted', new_status: 'Shipping in progress' });
-    expect(events[2].payload).toMatchObject({ previous_status: 'Shipping in progress', new_status: 'Shipped' });
+    expect(events[1].payload).toMatchObject({ previous_status: 'Accepted', new_status: 'ShippingInProgress' });
+    expect(events[2].payload).toMatchObject({ previous_status: 'ShippingInProgress', new_status: 'Shipped' });
   });
 
   it('should reject invalid transitions from terminal states', async () => {

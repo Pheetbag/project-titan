@@ -40,8 +40,7 @@ describe('Orders Robustness (Integration)', () => {
   });
 
   beforeEach(async () => {
-    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string) ||
-      mongoose.connection;
+    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
     if (connection.readyState === 1) {
       await truncateCollections(connection);
     }
@@ -79,8 +78,7 @@ describe('Orders Robustness (Integration)', () => {
         seller_id: 'seller_pagination',
         status: 'Created',
       }));
-      const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string) ||
-        mongoose.connection;
+      const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
       await connection.collection('orders').insertMany(orders);
     });
 

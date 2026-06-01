@@ -26,6 +26,7 @@ export class InvoicesConsumer {
     const originalMsg = context.getMessage();
 
     if (!data?.order_id) {
+      // Permanent error: malformed payload — discard, do not requeue
       channel.nack(originalMsg, false, false);
       return;
     }
@@ -53,7 +54,8 @@ export class InvoicesConsumer {
 
       channel.ack(originalMsg);
     } catch {
-      channel.nack(originalMsg, false, false);
+      // Transient error (e.g., DB unavailable) — requeue for retry
+      channel.nack(originalMsg, false, true);
     }
   }
 }

@@ -14,8 +14,20 @@ export class LocalStorageAdapter implements StorageService {
   }
 
   async save(file: Buffer, filename: string): Promise<string> {
-    const filePath = path.join(this.uploadDir, filename);
+    // Strip any path components to prevent traversal attacks
+    const safeFilename = path.basename(filename);
+    const filePath = path.join(this.uploadDir, safeFilename);
     await fs.promises.writeFile(filePath, file);
-    return `uploads/${filename}`;
+    return `uploads/${safeFilename}`;
+  }
+
+  async delete(fileUri: string): Promise<void> {
+    const filename = path.basename(fileUri);
+    const filePath = path.join(this.uploadDir, filename);
+    try {
+      await fs.promises.unlink(filePath);
+    } catch {
+      // Ignore if file doesn't exist (already cleaned or never written)
+    }
   }
 }

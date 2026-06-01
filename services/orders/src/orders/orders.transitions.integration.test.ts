@@ -44,8 +44,7 @@ describe('Order Transitions (Integration)', () => {
   });
 
   beforeEach(async () => {
-    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string) ||
-      mongoose.connection;
+    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
     if (connection.readyState === 1) {
       await truncateCollections(connection);
     }
@@ -110,7 +109,7 @@ describe('Order Transitions (Integration)', () => {
 
     await request(app.getHttpServer())
       .patch(`/orders/${order._id}`)
-      .send({ status: 'Shipping in progress' })
+      .send({ status: 'ShippingInProgress' })
       .expect(200);
 
     const res = await request(app.getHttpServer())

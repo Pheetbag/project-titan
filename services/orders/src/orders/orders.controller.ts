@@ -31,10 +31,12 @@ export class OrdersController {
     @Query('page') page?: string,
     @Query('page_size') pageSize?: string,
   ) {
+    const parsedPage = page ? parseInt(page, 10) : 1;
+    const parsedPageSize = pageSize ? parseInt(pageSize, 10) : 50;
     return this.ordersService.findAll(
       sellerId,
-      page ? parseInt(page, 10) : 1,
-      pageSize ? parseInt(pageSize, 10) : 50,
+      Number.isNaN(parsedPage) ? 1 : parsedPage,
+      Number.isNaN(parsedPageSize) ? 50 : parsedPageSize,
     );
   }
 

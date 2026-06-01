@@ -8,7 +8,7 @@ import { APP_FILTER } from '@nestjs/core';
 import mongoose from 'mongoose';
 import { setupTestContainers, teardownTestContainers, truncateCollections } from '../../test/setup-testcontainers';
 import { OrdersModule } from './orders.module';
-import { AppErrorFilter } from '../filters/app-error.filter';
+import { AppErrorFilter } from '@/filters/app-error.filter';
 
 describe('Orders Controller (Integration)', () => {
   let app: INestApplication;
@@ -40,8 +40,7 @@ describe('Orders Controller (Integration)', () => {
   });
 
   beforeEach(async () => {
-    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string) ||
-      mongoose.connection;
+    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
     if (connection.readyState === 1) {
       await truncateCollections(connection);
     }

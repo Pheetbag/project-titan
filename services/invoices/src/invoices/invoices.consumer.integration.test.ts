@@ -49,8 +49,7 @@ describe('Invoice Consumer (Integration)', () => {
   beforeEach(async () => {
     mockChannel.ack.mockClear();
     mockChannel.nack.mockClear();
-    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string) ||
-      mongoose.connection;
+    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
     if (connection.readyState === 1) {
       await truncateCollections(connection);
     }
@@ -58,7 +57,7 @@ describe('Invoice Consumer (Integration)', () => {
 
   it('should upsert order_shipped: true on consuming order.shipped event', async () => {
     await consumer.handleOrderShipped(
-      { order_id: 'order_abc', previous_status: 'Shipping in progress', new_status: 'Shipped', timestamp: new Date().toISOString() },
+      { order_id: 'order_abc', previous_status: 'ShippingInProgress', new_status: 'Shipped', timestamp: new Date().toISOString() },
       createMockContext() as never,
     );
 
@@ -77,7 +76,7 @@ describe('Invoice Consumer (Integration)', () => {
     });
 
     await consumer.handleOrderShipped(
-      { order_id: 'order_with_file', previous_status: 'Shipping in progress', new_status: 'Shipped', timestamp: new Date().toISOString() },
+      { order_id: 'order_with_file', previous_status: 'ShippingInProgress', new_status: 'Shipped', timestamp: new Date().toISOString() },
       createMockContext() as never,
     );
 
@@ -89,7 +88,7 @@ describe('Invoice Consumer (Integration)', () => {
 
   it('should NOT dispatch if file_uri is absent', async () => {
     await consumer.handleOrderShipped(
-      { order_id: 'order_no_file', previous_status: 'Shipping in progress', new_status: 'Shipped', timestamp: new Date().toISOString() },
+      { order_id: 'order_no_file', previous_status: 'ShippingInProgress', new_status: 'Shipped', timestamp: new Date().toISOString() },
       createMockContext() as never,
     );
 
@@ -107,7 +106,7 @@ describe('Invoice Consumer (Integration)', () => {
     });
 
     await consumer.handleOrderShipped(
-      { order_id: 'order_idempotent', previous_status: 'Shipping in progress', new_status: 'Shipped', timestamp: new Date().toISOString() },
+      { order_id: 'order_idempotent', previous_status: 'ShippingInProgress', new_status: 'Shipped', timestamp: new Date().toISOString() },
       createMockContext() as never,
     );
 
@@ -115,12 +114,36 @@ describe('Invoice Consumer (Integration)', () => {
     expect(invoice!.sent_timestamp!.toISOString()).toBe('2026-01-01T00:00:00.000Z');
   });
 
-  it('should NACK on missing order_id', async () => {
+  it('should NACK (no requeue) on missing order_id — permanent error', async () => {
     await consumer.handleOrderShipped(
-      { order_id: '', previous_status: 'Shipping in progress', new_status: 'Shipped', timestamp: new Date().toISOString() },
+      { order_id: '', previous_status: 'ShippingInProgress', new_status: 'Shipped', timestamp: new Date().toISOString() },
       createMockContext() as never,
     );
 
     expect(mockChannel.nack).toHaveBeenCalledWith({}, false, false);
+  });
+
+  it('should NACK with requeue on transient DB errors — message must not be lost', async () => {
+    // Force a DB error by closing the connection temporarily
+    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
+    const originalFindOneAndUpdate = invoiceModel.findOneAndUpdate.bind(invoiceModel);
+
+    // Patch to throw a transient error
+    vi.spyOn(invoiceModel, 'findOneAndUpdate').mockImplementationOnce(() => {
+      throw new Error('MongoNetworkError: connection reset');
+    });
+
+    await consumer.handleOrderShipped(
+      { order_id: 'order_transient_error', previous_status: 'ShippingInProgress', new_status: 'Shipped', timestamp: new Date().toISOString() },
+      createMockContext() as never,
+    );
+
+    // Should NACK with requeue=true so the message is retried
+    expect(mockChannel.nack).toHaveBeenCalledWith({}, false, true);
+
+    // Restore
+    vi.restoreAllMocks();
+    void connection;
+    void originalFindOneAndUpdate;
   });
 });

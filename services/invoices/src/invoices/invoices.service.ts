@@ -26,15 +26,23 @@ export class InvoicesService {
     const filename = `invoice_${orderId}.pdf`;
     const fileUri = await this.storageService.save(file.buffer, filename);
 
-    // Atomic upsert: only sets file_uri if it's currently null (guards against concurrent requests)
-    const invoice = await this.invoiceModel.findOneAndUpdate(
-      { order_id: orderId, file_uri: null },
-      { $set: { file_uri: fileUri } },
-      { upsert: true, returnDocument: 'after' },
-    ).exec();
+    let invoice;
+    try {
+      // Atomic upsert: only sets file_uri if it's currently null (guards against concurrent requests)
+      invoice = await this.invoiceModel.findOneAndUpdate(
+        { order_id: orderId, file_uri: null },
+        { $set: { file_uri: fileUri } },
+        { upsert: true, returnDocument: 'after' },
+      ).exec();
+    } catch (dbError) {
+      // DB write failed — clean up the stored file to avoid orphans
+      await this.storageService.delete(fileUri);
+      throw dbError;
+    }
 
     if (!invoice) {
       // Another request set file_uri between our check and update
+      await this.storageService.delete(fileUri);
       throw new ConflictError(`Invoice already exists for order ${orderId}`);
     }
 

@@ -2,7 +2,7 @@ export enum OrderStatus {
   Created = 'Created',
   Accepted = 'Accepted',
   Rejected = 'Rejected',
-  ShippingInProgress = 'Shipping in progress',
+  ShippingInProgress = 'ShippingInProgress',
   Shipped = 'Shipped',
 }
 

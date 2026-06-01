@@ -40,8 +40,7 @@ describe('Orders List (Integration)', () => {
   });
 
   beforeEach(async () => {
-    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string) ||
-      mongoose.connection;
+    const connection = moduleRef.get<mongoose.Connection>(getConnectionToken() as string);
     if (connection.readyState === 1) {
       await truncateCollections(connection);
     }
@@ -98,5 +97,31 @@ describe('Orders List (Integration)', () => {
 
     expect(res.body).toHaveLength(1);
     expect(res.body[0].seller_id).toBe('seller_B');
+  });
+
+  it('should return results (not empty array) when page param is non-numeric string', async () => {
+    await request(app.getHttpServer())
+      .post('/orders')
+      .send({ price: 10, quantity: 1, product_id: 'p1', customer_id: 'c1', seller_id: 's1' });
+
+    const res = await request(app.getHttpServer())
+      .get('/orders?page=notanumber')
+      .expect(200);
+
+    // NaN page must default to page 1, not silently return 0 results
+    expect(res.body.length).toBeGreaterThan(0);
+  });
+
+  it('should return results when page_size param is non-numeric string', async () => {
+    await request(app.getHttpServer())
+      .post('/orders')
+      .send({ price: 10, quantity: 1, product_id: 'p1', customer_id: 'c1', seller_id: 's1' });
+
+    const res = await request(app.getHttpServer())
+      .get('/orders?page_size=notanumber')
+      .expect(200);
+
+    // NaN page_size must default to 50, not return 0 results
+    expect(res.body.length).toBeGreaterThan(0);
   });
 });

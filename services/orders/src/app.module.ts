@@ -4,7 +4,6 @@ import { ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 import { ConfigModule } from '@project-titan/config';
 import { OrdersModule } from './orders/orders.module';
-import { OutboxModule } from './outbox/outbox.module';
 import { APP_FILTER } from '@nestjs/core';
 import { AppErrorFilter } from './filters/app-error.filter';
 
@@ -26,7 +25,6 @@ import { AppErrorFilter } from './filters/app-error.filter';
       }),
     }),
     OrdersModule,
-    OutboxModule,
   ],
   providers: [
     {

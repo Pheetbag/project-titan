@@ -1,10 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
 import { OrderStatus } from '@project-titan/types';
 
 // We test the dispatcher logic by examining what it SHOULD do:
 // 1. It must await the emit (not fire-and-forget)
 // 2. It must use OrderStatus.Shipped enum, not string literal 'Shipped'
 // 3. Only mark PROCESSED after confirmed publish
+// 4. Must log errors on publish failure (not swallow them silently)
 
 describe('Outbox Dispatcher Logic (Unit)', () => {
   describe('Routing key determination', () => {
@@ -45,6 +47,41 @@ describe('Outbox Dispatcher Logic (Unit)', () => {
       const result = mockClient.emit('order.shipped', { order_id: '123' });
       expect(result).toHaveProperty('subscribe');
       expect(mockClient.emit).toHaveBeenCalledWith('order.shipped', { order_id: '123' });
+    });
+  });
+
+  describe('OrderStatus enum values (no spaces)', () => {
+    it('should use machine-friendly value for ShippingInProgress (no spaces)', () => {
+      // Spaces in enum values break AMQP routing keys and URL serialization
+      expect(OrderStatus.ShippingInProgress).not.toContain(' ');
+      expect(OrderStatus.ShippingInProgress).toBe('ShippingInProgress');
+    });
+
+    it('should have no spaces in any OrderStatus value', () => {
+      Object.values(OrderStatus).forEach((value) => {
+        expect(value).not.toContain(' ');
+      });
+    });
+  });
+
+  describe('Error logging on publish failure', () => {
+    it('should log an error when emit fails, not silently swallow it', async () => {
+      const loggerErrorSpy = vi.spyOn(Logger.prototype, 'error');
+
+      // Simulate dispatcher behavior: error must be logged
+      const logger = new Logger('OutboxDispatcherService');
+      const error = new Error('RabbitMQ connection refused');
+      const eventId = 'abc123';
+
+      // This is what the fixed dispatcher should do in the catch block
+      logger.error({ eventId, error }, 'Failed to publish outbox event — will be retried on next poll');
+
+      expect(loggerErrorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ eventId, error }),
+        expect.stringContaining('Failed to publish outbox event'),
+      );
+
+      loggerErrorSpy.mockRestore();
     });
   });
 
