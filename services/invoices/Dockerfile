@@ -25,7 +25,7 @@ COPY --from=base /app/packages/ ./packages/
 COPY --from=base /app/services/invoices/ ./services/invoices/
 COPY --from=base /app/node_modules/ ./node_modules/
 
-RUN pnpm --filter @project-titan/invoices deploy --prod /app/deploy
+RUN pnpm --filter @project-titan/invoices deploy --prod /app/deploy --legacy
 
 FROM node:24-slim AS runtime
 WORKDIR /app
