@@ -14,8 +14,10 @@ A microservices system for marketplace order lifecycle management and automated 
     MongoDB (orders_db)                          MongoDB (invoices_db)
 ```
 
-- **Orders Service** — REST API for order CRUD + state machine transitions. Publishes domain events via a Transactional Outbox pattern.
-- **Invoices Service** — REST API for invoice PDF upload. Subscribes to `order.shipped` events. Automatically dispatches invoices when both conditions are met (order shipped + file uploaded).
+| Service | Description | Docs |
+|---------|-------------|------|
+| [Orders](./services/orders/) | Order CRUD, state machine, transactional outbox | [README](./services/orders/README.md) |
+| [Invoices](./services/invoices/) | Invoice upload, event consumer, auto-dispatch | [README](./services/invoices/README.md) |
 
 ## Prerequisites
 
@@ -26,7 +28,6 @@ A microservices system for marketplace order lifecycle management and automated 
 | Docker & Docker Compose | Latest |
 
 ```bash
-# Enable corepack for pnpm
 corepack enable && corepack prepare pnpm@latest --activate
 ```
 
@@ -49,43 +50,11 @@ cp .env.example .env
 pnpm turbo run dev
 ```
 
-The Orders Service will be available at `http://localhost:3000` and the Invoices Service at `http://localhost:3001`.
-
-## Project Structure
-
-```
-project-titan/
-├── services/
-│   ├── orders/            # Order lifecycle + outbox dispatcher
-│   │   └── src/
-│   │       ├── orders/    # CRUD, state machine, controller
-│   │       ├── outbox/    # Transactional outbox + RMQ dispatcher
-│   │       ├── filters/   # Global error filter
-│   │       └── pipes/     # Zod validation pipe
-│   └── invoices/          # Invoice upload + event consumer
-│       └── src/
-│           ├── invoices/  # Upload, consumer, dispatch logic
-│           ├── storage/   # Storage adapter (local/cloud)
-│           ├── filters/   # Global error filter
-│           └── pipes/     # Zod validation pipe
-├── packages/
-│   ├── types/             # Shared interfaces & enums
-│   ├── errors/            # AppError hierarchy (400, 404, 409, 422)
-│   ├── logger/            # Pino-based NestJS logger module
-│   └── config/            # NestJS config with Zod validation
-├── docker-compose.yml     # MongoDB (replica set) + RabbitMQ
-├── turbo.json             # Turborepo pipeline
-└── pnpm-workspace.yaml    # Workspace definition
-```
-
 ## Infrastructure
 
 ```bash
-# Start all infra
 docker compose up -d mongodb rabbitmq
-
-# Verify healthy
-docker compose ps
+docker compose ps   # verify healthy
 ```
 
 | Service | Port | Credentials |
@@ -96,12 +65,12 @@ docker compose ps
 
 MongoDB runs as a single-node replica set (`rs0`) — required for multi-document transactions.
 
-## Running the Services
+## Commands
 
-### Development (hot-reload)
+### Development
 
 ```bash
-# Both services
+# Both services (hot-reload)
 pnpm turbo run dev
 
 # Individual service
@@ -109,42 +78,28 @@ pnpm --filter @project-titan/orders dev      # http://localhost:3000
 pnpm --filter @project-titan/invoices dev    # http://localhost:3001
 ```
 
-### Production (Docker Compose)
+### Build
 
 ```bash
-docker compose up -d
+pnpm turbo run build
 ```
 
-This builds and starts both services alongside MongoDB and RabbitMQ.
-
-## Testing
-
-### Unit Tests (no infrastructure required)
+### Testing
 
 ```bash
-# All packages and services
+# Unit tests (no infra required)
 pnpm turbo run test
+
+# Integration tests (uses Testcontainers — requires Docker)
+pnpm turbo run test:integration
 
 # Single service
 pnpm --filter @project-titan/orders test
-pnpm --filter @project-titan/invoices test
+pnpm --filter @project-titan/invoices test:integration
 
 # Single file
 pnpm --filter @project-titan/orders exec vitest run src/orders/orders.state-machine.test.ts
 ```
-
-### Integration Tests (requires Docker — uses Testcontainers)
-
-```bash
-# All services
-pnpm turbo run test:integration
-
-# Single service
-pnpm --filter @project-titan/orders test:integration
-pnpm --filter @project-titan/invoices test:integration
-```
-
-Integration tests spin up real MongoDB (replica set) and RabbitMQ containers via [Testcontainers](https://testcontainers.com/). No manual infra setup needed.
 
 ### Linting & Type Checking
 
@@ -153,91 +108,36 @@ pnpm turbo run lint
 pnpm turbo run check-types
 ```
 
-### Run Everything
+### Run All Checks
 
 ```bash
 pnpm turbo run build lint check-types test
 ```
 
-## API Reference
-
-### Orders Service (`http://localhost:3000`)
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/orders` | Create a new order |
-| `GET` | `/orders` | List orders (optional `?seller_id=` filter) |
-| `GET` | `/orders/:id` | Get order by ID |
-| `PATCH` | `/orders/:id` | Update order status |
-
-#### Create Order
+### Production (Docker Compose)
 
 ```bash
-curl -X POST http://localhost:3000/orders \
-  -H "Content-Type: application/json" \
-  -d '{
-    "price": 29.99,
-    "quantity": 1,
-    "product_id": "prod_001",
-    "customer_id": "cust_001",
-    "seller_id": "sell_001"
-  }'
-```
-
-#### Update Order Status
-
-Valid transitions: `Created → Accepted → Shipping in progress → Shipped` or `Created/Accepted → Rejected`
-
-```bash
-curl -X PATCH http://localhost:3000/orders/<ORDER_ID> \
-  -H "Content-Type: application/json" \
-  -d '{"status": "Accepted"}'
-```
-
-### Invoices Service (`http://localhost:3001`)
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/invoices/:orderId/upload` | Upload PDF invoice |
-| `GET` | `/invoices` | List invoices (optional `?order_id=` filter) |
-| `GET` | `/invoices/:id` | Get invoice by ID |
-
-#### Upload Invoice
-
-```bash
-curl -X POST http://localhost:3001/invoices/<ORDER_ID>/upload \
-  -F "file=@invoice.pdf"
-```
-
-## Key Design Patterns
-
-### Transactional Outbox
-
-Order status changes atomically write to both the `orders` and `outbox_events` collections within a single MongoDB transaction. A polling dispatcher (2s interval) publishes pending events to RabbitMQ and marks them as processed.
-
-### Idempotent Invoice Dispatch
-
-The invoice document uses `order_id` as a unique key. Both the event consumer and file upload perform independent partial updates via `findOneAndUpdate`. Whichever completes last triggers dispatch by atomically setting `sent_timestamp` (only when `order_shipped === true`, `file_uri !== null`, and `sent_timestamp === null`).
-
-### State Machine
-
-A pure function (`validateTransition`) enforces the order state machine. Terminal states (`Shipped`, `Rejected`) cannot transition further.
-
-```
-Created → Accepted → Shipping in progress → Shipped
-Created → Rejected
-Accepted → Rejected
+docker compose up -d
 ```
 
 ## Environment Variables
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `MONGODB_URI` | MongoDB connection string | `mongodb://root:password@localhost:27017/orders_db?authSource=admin&replicaSet=rs0` |
+| `MONGODB_URI` | MongoDB connection string | See `.env.example` |
 | `RABBITMQ_URI` | RabbitMQ connection string | `amqp://guest:guest@localhost:5672` |
 | `NODE_ENV` | Environment (`development` / `production`) | `development` |
 | `ORDERS_PORT` | Orders service port | `3000` |
 | `INVOICES_PORT` | Invoices service port | `3001` |
+
+## Shared Packages
+
+| Package | Purpose |
+|---------|---------|
+| `@project-titan/types` | Domain interfaces & enums (`OrderStatus`, `Order`, `Invoice`) |
+| `@project-titan/errors` | `AppError` hierarchy mapped to HTTP status codes |
+| `@project-titan/logger` | Pino-based NestJS logger module |
+| `@project-titan/config` | NestJS config with Zod environment validation |
 
 ## Tech Stack
 
