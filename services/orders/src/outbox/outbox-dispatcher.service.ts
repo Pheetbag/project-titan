@@ -3,8 +3,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { ClientProxy } from '@nestjs/microservices';
 import { Interval } from '@nestjs/schedule';
+import { lastValueFrom } from 'rxjs';
 import { OutboxEvent } from './schemas/outbox-event.schema';
-import { OutboxStatus } from '@project-titan/types';
+import { OutboxStatus, OrderStatus } from '@project-titan/types';
 
 @Injectable()
 export class OutboxDispatcherService {
@@ -31,8 +32,10 @@ export class OutboxDispatcherService {
     if (!event) return;
 
     try {
-      const routingKey = `order.${(event.payload as Record<string, unknown>).new_status === 'Shipped' ? 'shipped' : 'status_changed'}`;
-      this.rmqClient.emit(routingKey, event.payload);
+      const newStatus = (event.payload as Record<string, unknown>).new_status;
+      const routingKey = `order.${newStatus === OrderStatus.Shipped ? 'shipped' : 'status_changed'}`;
+
+      await lastValueFrom(this.rmqClient.emit(routingKey, event.payload));
 
       await this.outboxModel.updateOne(
         { _id: event._id },

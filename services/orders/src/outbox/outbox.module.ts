@@ -20,7 +20,7 @@ import { OutboxDispatcherService } from './outbox-dispatcher.service';
           transport: Transport.RMQ,
           options: {
             urls: [config.get<string>('RABBITMQ_URI', 'amqp://guest:guest@localhost:5672')],
-            queue: 'orders.publish.queue',
+            queue: 'invoice.order.events.queue',
             queueOptions: { durable: true },
           },
         }),

@@ -25,4 +25,7 @@ export class OutboxEvent extends Document {
 export const OutboxEventSchema = SchemaFactory.createForClass(OutboxEvent);
 
 OutboxEventSchema.index({ status: 1, lockedAt: 1, createdAt: 1 });
-OutboxEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 604800 });
+OutboxEventSchema.index(
+  { createdAt: 1 },
+  { expireAfterSeconds: 604800, partialFilterExpression: { status: OutboxStatus.Processed } },
+);

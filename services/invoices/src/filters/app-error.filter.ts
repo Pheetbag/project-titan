@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 import { AppError } from '@project-titan/errors';
+import mongoose from 'mongoose';
 
 @Catch()
 export class AppErrorFilter implements ExceptionFilter {
@@ -15,6 +16,15 @@ export class AppErrorFilter implements ExceptionFilter {
 
     if (exception instanceof AppError) {
       response.status(exception.statusCode).json(exception.toJSON());
+      return;
+    }
+
+    if (exception instanceof mongoose.Error.CastError) {
+      response.status(404).json({
+        error: 'NotFoundError',
+        message: 'Resource not found',
+        statusCode: 404,
+      });
       return;
     }
 

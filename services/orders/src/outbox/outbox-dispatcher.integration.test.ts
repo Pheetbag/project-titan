@@ -31,7 +31,7 @@ describe('Outbox Dispatcher (Integration)', () => {
             transport: Transport.RMQ,
             options: {
               urls: [rabbitUri],
-              queue: 'orders.publish.queue',
+              queue: 'invoice.order.events.queue',
               queueOptions: { durable: true },
             },
           },

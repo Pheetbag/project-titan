@@ -26,8 +26,16 @@ export class OrdersController {
   }
 
   @Get()
-  async findAll(@Query('seller_id') sellerId?: string) {
-    return this.ordersService.findAll(sellerId);
+  async findAll(
+    @Query('seller_id') sellerId?: string,
+    @Query('page') page?: string,
+    @Query('page_size') pageSize?: string,
+  ) {
+    return this.ordersService.findAll(
+      sellerId,
+      page ? parseInt(page, 10) : 1,
+      pageSize ? parseInt(pageSize, 10) : 50,
+    );
   }
 
   @Get(':id')

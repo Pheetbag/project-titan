@@ -32,9 +32,17 @@ export class OrdersService {
     return order as Order;
   }
 
-  async findAll(sellerId?: string): Promise<Order[]> {
+  async findAll(sellerId?: string, page = 1, pageSize = 50): Promise<Order[]> {
     const filter = sellerId ? { seller_id: sellerId } : {};
-    return this.orderModel.find(filter).sort({ createdAt: -1 }).lean().exec() as Promise<Order[]>;
+    const safePage = Math.max(1, page);
+    const safePageSize = Math.min(Math.max(1, pageSize), 100);
+    return this.orderModel
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip((safePage - 1) * safePageSize)
+      .limit(safePageSize)
+      .lean()
+      .exec() as Promise<Order[]>;
   }
 
   async updateStatus(id: string, newStatus: OrderStatus): Promise<Order> {
@@ -79,7 +87,12 @@ export class OrdersService {
       ) {
         throw error;
       }
-      if (error instanceof Error && error.message.includes('TransientTransactionError')) {
+      if (
+        error instanceof Error &&
+        'errorLabels' in error &&
+        Array.isArray((error as { errorLabels: string[] }).errorLabels) &&
+        (error as { errorLabels: string[] }).errorLabels.includes('TransientTransactionError')
+      ) {
         throw new ConflictError('Concurrent modification detected, please retry');
       }
       throw error;

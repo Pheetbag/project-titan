@@ -17,22 +17,25 @@ export class InvoicesService {
       throw new ValidationError('File must be a PDF document');
     }
 
-    const filename = `invoice_${orderId}.pdf`;
-    const fileUri = await this.storageService.save(file.buffer, filename);
-
+    // Check for existing invoice with file already uploaded
     const existing = await this.invoiceModel.findOne({ order_id: orderId, file_uri: { $ne: null } }).lean().exec();
     if (existing) {
       throw new ConflictError(`Invoice already exists for order ${orderId}`);
     }
 
+    const filename = `invoice_${orderId}.pdf`;
+    const fileUri = await this.storageService.save(file.buffer, filename);
+
+    // Atomic upsert: only sets file_uri if it's currently null (guards against concurrent requests)
     const invoice = await this.invoiceModel.findOneAndUpdate(
-      { order_id: orderId },
+      { order_id: orderId, file_uri: null },
       { $set: { file_uri: fileUri } },
       { upsert: true, returnDocument: 'after' },
     ).exec();
 
     if (!invoice) {
-      throw new Error('Failed to upsert invoice');
+      // Another request set file_uri between our check and update
+      throw new ConflictError(`Invoice already exists for order ${orderId}`);
     }
 
     // Check dispatch condition
@@ -58,9 +61,17 @@ export class InvoicesService {
     return invoice as Invoice;
   }
 
-  async findAll(orderId?: string): Promise<Invoice[]> {
+  async findAll(orderId?: string, page = 1, pageSize = 50): Promise<Invoice[]> {
     const filter = orderId ? { order_id: orderId } : {};
-    return this.invoiceModel.find(filter).sort({ createdAt: -1 }).lean().exec() as Promise<Invoice[]>;
+    const safePage = Math.max(1, page);
+    const safePageSize = Math.min(Math.max(1, pageSize), 100);
+    return this.invoiceModel
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip((safePage - 1) * safePageSize)
+      .limit(safePageSize)
+      .lean()
+      .exec() as Promise<Invoice[]>;
   }
 
   shouldDispatch(invoice: { order_shipped: boolean; file_uri: string | null; sent_timestamp: Date | null }): boolean {
