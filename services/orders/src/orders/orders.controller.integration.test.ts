@@ -8,7 +8,7 @@ import { APP_FILTER } from '@nestjs/core';
 import mongoose from 'mongoose';
 import { setupTestContainers, teardownTestContainers, truncateCollections } from '../../test/setup-testcontainers';
 import { OrdersModule } from './orders.module';
-import { AppErrorFilter } from '@/filters/app-error.filter';
+import { AppErrorFilter } from '../filters/app-error.filter';
 
 describe('Orders Controller (Integration)', () => {
   let app: INestApplication;

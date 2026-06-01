@@ -9,7 +9,7 @@ import { setupTestContainers, teardownTestContainers, truncateCollections } from
 import { OutboxEvent, OutboxEventSchema } from './schemas/outbox-event.schema';
 import { OutboxService } from './outbox.service';
 import { OutboxDispatcherService } from './outbox-dispatcher.service';
-import { OutboxStatus } from '@project-titan/types';
+import { OutboxStatus } from '../outbox/outbox-status.enum';
 
 describe('Outbox Dispatcher (Integration)', () => {
   let moduleRef: TestingModule;
