@@ -5,7 +5,7 @@ import { ClientProxy } from '@nestjs/microservices';
 import { Interval } from '@nestjs/schedule';
 import { lastValueFrom } from 'rxjs';
 import { OutboxEvent } from './schemas/outbox-event.schema';
-import { OrderStatus } from '@project-titan/types';
+import { OrderStatus, ORDER_ROUTING_KEYS } from '@project-titan/types';
 import { OutboxStatus } from './outbox-status.enum';
 
 @Injectable()
@@ -38,7 +38,9 @@ export class OutboxDispatcherService {
 
       try {
         const newStatus = (event.payload as Record<string, unknown>).new_status;
-        const routingKey = `order.${newStatus === OrderStatus.Shipped ? 'shipped' : 'status_changed'}`;
+        const routingKey = newStatus === OrderStatus.Shipped
+          ? ORDER_ROUTING_KEYS.shipped
+          : ORDER_ROUTING_KEYS.statusChanged;
 
         await lastValueFrom(this.rmqClient.emit(routingKey, event.payload));
 

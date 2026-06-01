@@ -6,6 +6,13 @@ export enum OrderStatus {
   Shipped = 'Shipped',
 }
 
+export const ORDER_EVENTS_EXCHANGE = 'orders.exchange' as const;
+
+export const ORDER_ROUTING_KEYS = {
+  shipped: 'order.shipped',
+  statusChanged: 'order.status_changed',
+} as const;
+
 /**
  * Wire-format event contract for order status changes.
  * Represents the JSON payload as it flows through RabbitMQ.

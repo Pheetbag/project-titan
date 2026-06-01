@@ -4,6 +4,7 @@ import { MongooseModule, getModelToken, getConnectionToken } from '@nestjs/mongo
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ClientsModule, Transport } from '@nestjs/microservices';
+import { ORDER_EVENTS_EXCHANGE } from '@project-titan/types';
 import mongoose, { Model } from 'mongoose';
 import { setupTestContainers, teardownTestContainers, truncateCollections } from '../../test/setup-testcontainers';
 import { OutboxEvent, OutboxEventSchema } from './schemas/outbox-event.schema';
@@ -31,8 +32,9 @@ describe('Outbox Dispatcher (Integration)', () => {
             transport: Transport.RMQ,
             options: {
               urls: [rabbitUri],
-              queue: 'invoice.order.events.queue',
-              queueOptions: { durable: true },
+              exchange: ORDER_EVENTS_EXCHANGE,
+              exchangeType: 'topic',
+              wildcards: true,
             },
           },
         ]),

@@ -2,7 +2,7 @@ import { Controller } from '@nestjs/common';
 import { Ctx, EventPattern, Payload, RmqContext } from '@nestjs/microservices';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { OrderStatusChangedEvent } from '@project-titan/types';
+import { ORDER_ROUTING_KEYS, OrderStatusChangedEvent } from '@project-titan/types';
 import { Invoice } from './schemas/invoice.schema';
 
 @Controller()
@@ -11,7 +11,7 @@ export class InvoicesConsumer {
     @InjectModel(Invoice.name) private readonly invoiceModel: Model<Invoice>,
   ) {}
 
-  @EventPattern('order.shipped')
+  @EventPattern(ORDER_ROUTING_KEYS.shipped)
   async handleOrderShipped(
     @Payload() data: OrderStatusChangedEvent,
     @Ctx() context: RmqContext,

@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ORDER_EVENTS_EXCHANGE } from '@project-titan/types';
 import { OutboxEvent, OutboxEventSchema } from './schemas/outbox-event.schema';
 import { OutboxService } from './outbox.service';
 import { OutboxDispatcherService } from './outbox-dispatcher.service';
@@ -20,8 +21,9 @@ import { OutboxDispatcherService } from './outbox-dispatcher.service';
           transport: Transport.RMQ,
           options: {
             urls: [config.get<string>('RABBITMQ_URI', 'amqp://guest:guest@localhost:5672')],
-            queue: 'invoice.order.events.queue',
-            queueOptions: { durable: true },
+            exchange: ORDER_EVENTS_EXCHANGE,
+            exchangeType: 'topic',
+            wildcards: true,
           },
         }),
       },
