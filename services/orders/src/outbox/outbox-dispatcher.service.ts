@@ -5,7 +5,8 @@ import { ClientProxy } from '@nestjs/microservices';
 import { Interval } from '@nestjs/schedule';
 import { lastValueFrom } from 'rxjs';
 import { OutboxEvent } from './schemas/outbox-event.schema';
-import { OutboxStatus, OrderStatus } from '@project-titan/types';
+import { OrderStatus } from '@project-titan/types';
+import { OutboxStatus } from './outbox-status.enum';
 
 @Injectable()
 export class OutboxDispatcherService {

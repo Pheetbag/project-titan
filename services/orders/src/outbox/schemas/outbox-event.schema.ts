@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Schema as MongooseSchema } from 'mongoose';
-import { OutboxStatus } from '@project-titan/types';
+import { OutboxStatus } from '../outbox-status.enum';
 
 @Schema({ timestamps: true, collection: 'outbox' })
 export class OutboxEvent extends Document {

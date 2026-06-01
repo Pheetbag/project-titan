@@ -2,14 +2,8 @@ import { Controller } from '@nestjs/common';
 import { Ctx, EventPattern, Payload, RmqContext } from '@nestjs/microservices';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { OrderStatusChangedEvent } from '@project-titan/types';
 import { Invoice } from './schemas/invoice.schema';
-
-interface OrderShippedPayload {
-  order_id: string;
-  previous_status: string;
-  new_status: string;
-  timestamp: string;
-}
 
 @Controller()
 export class InvoicesConsumer {
@@ -19,7 +13,7 @@ export class InvoicesConsumer {
 
   @EventPattern('order.shipped')
   async handleOrderShipped(
-    @Payload() data: OrderShippedPayload,
+    @Payload() data: OrderStatusChangedEvent,
     @Ctx() context: RmqContext,
   ): Promise<void> {
     const channel = context.getChannelRef();

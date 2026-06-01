@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ClientSession } from 'mongoose';
 import { OutboxEvent } from './schemas/outbox-event.schema';
-import { OutboxStatus } from '@project-titan/types';
+import { OutboxStatus } from './outbox-status.enum';
 
 @Injectable()
 export class OutboxService {
