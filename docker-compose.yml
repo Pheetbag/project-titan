@@ -6,12 +6,19 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: password
-    command: ["--replSet", "rs0", "--bind_ip_all"]
+    entrypoint: >
+      bash -c "
+        echo 'mySuperSecretKeyfileMustBeAtLeast21Chars' > /tmp/keyfile &&
+        chmod 400 /tmp/keyfile &&
+        chown mongodb:mongodb /tmp/keyfile &&
+        exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile /tmp/keyfile
+      "
     volumes:
       - mongodb_data:/data/db
     healthcheck:
+      # Use $$ to evaluate the variables inside the container's shell
       test: |
-        mongosh --eval "try { rs.status() } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb:27017'}]}) }"
+        mongosh admin -u $$MONGO_INITDB_ROOT_USERNAME -p $$MONGO_INITDB_ROOT_PASSWORD --eval "try { rs.status() } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb:27017'}]}) }"
       interval: 5s
       timeout: 10s
       retries: 5

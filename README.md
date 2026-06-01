@@ -44,7 +44,8 @@ pnpm turbo run build
 docker compose up -d mongodb rabbitmq
 
 # 4. Copy environment variables
-cp .env.example .env
+cp services/orders/.env.example services/orders/.env
+cp services/invoices/.env.example services/invoices/.env
 
 # 5. Run services in dev mode
 pnpm turbo run dev
@@ -90,7 +91,7 @@ pnpm turbo run build
 # Unit tests (no infra required)
 pnpm turbo run test
 
-# Integration tests (uses Testcontainers — requires Docker)
+# Integration tests and E2E (uses Testcontainers — requires Docker)
 pnpm turbo run test:integration
 
 # Single service
@@ -122,13 +123,14 @@ docker compose up -d
 
 ## Environment Variables
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `MONGODB_URI` | MongoDB connection string | See `.env.example` |
+Environment variables are setup per-service
+
+| Variable | Description | Default                             |
+|----------|-------------|-------------------------------------|
+| `MONGODB_URI` | MongoDB connection string | See `.env.example`                  |
 | `RABBITMQ_URI` | RabbitMQ connection string | `amqp://guest:guest@localhost:5672` |
-| `NODE_ENV` | Environment (`development` / `production`) | `development` |
-| `ORDERS_PORT` | Orders service port | `3000` |
-| `INVOICES_PORT` | Invoices service port | `3001` |
+| `NODE_ENV` | Environment (`development` / `production`) | `development`                       |
+| `PORT` | Orders service port | `3000` / `3001`                      |
 
 ## Shared Packages
 

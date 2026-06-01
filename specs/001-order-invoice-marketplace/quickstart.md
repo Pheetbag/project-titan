@@ -130,7 +130,7 @@ project-titan/
 │   ├── orders/          # Order lifecycle management + outbox dispatcher
 │   └── invoices/        # Invoice upload + event consumer + dispatch logic
 ├── packages/
-│   ├── types/           # Shared interfaces & enums (OrderStatus, etc.)
+│   ├── types/           # Shared event contracts (OrderStatusChangedEvent)
 │   ├── errors/          # AppError base class + HTTP-mapped subclasses
 │   ├── logger/          # Pino-based NestJS logger module
 │   └── config/          # NestJS config validation with Zod
@@ -138,6 +138,33 @@ project-titan/
 ├── turbo.json           # Turborepo pipeline config
 └── pnpm-workspace.yaml  # Workspace definition
 ```
+
+## Environment Configuration
+
+Each service loads its own `.env` file from its directory (the default NestJS ConfigModule behavior):
+
+```
+services/orders/.env       # MONGODB_URI, RABBITMQ_URI, PORT, NODE_ENV
+services/invoices/.env     # MONGODB_URI, RABBITMQ_URI, PORT, NODE_ENV
+```
+
+Copy the `.env.example` in each service directory to `.env` for first-time setup.
+Each service connects to its **own database** (database-per-service pattern):
+- Orders → `orders_db`
+- Invoices → `invoices_db`
+
+In production, these may be entirely separate MongoDB instances — the URI is fully configurable per environment.
+
+## MongoDB Schema Management
+
+This project does **not** use a migration tool. This is intentional and standard for MongoDB:
+
+1. **Mongoose Schemas** define document structure at the application level. MongoDB is schema-flexible — no DDL migrations are needed.
+2. **Indexes** are created automatically at application startup via Mongoose's `autoIndex` feature (enabled by default in development). In production, disable `autoIndex` and create indexes during deployment via a one-time setup script.
+3. **Schema Evolution** is handled additively — new fields get default values, removed fields are simply ignored by queries. No downtime migration required.
+4. **Collection creation** is automatic in MongoDB — collections are created on first write.
+
+For the initial setup, simply start the services after `docker compose up -d` — collections and indexes are created automatically.
 
 ## Key Design Decisions
 
